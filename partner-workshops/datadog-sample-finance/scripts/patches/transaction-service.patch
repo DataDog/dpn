@@ -95,13 +95,3 @@
  
      return res.status(201).json(payment);
    } catch (err) {
---- a/transaction-service/package.json
-+++ b/transaction-service/package.json
-@@ -8,6 +8,7 @@
-     "dev": "nodemon src/index.js"
-   },
-   "dependencies": {
-+    "dd-trace": "^5.0.0",
-     "express": "^4.18.3",
-     "pg": "^8.13.0",
-     "pino": "^8.21.0",
