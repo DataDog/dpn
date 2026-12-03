@@ -178,6 +178,6 @@ explicitly confirmed working — this is the prerequisite Module 7's capstone sc
 - Data Streams Monitoring: https://docs.datadoghq.com/data_streams/
 - Data Streams — Node.js manual checkpoints: https://docs.datadoghq.com/data_streams/nodejs/
 - Data Jobs Monitoring: https://docs.datadoghq.com/data_jobs/
-- `sample/impl/INSTRUMENTATION.md` — `make instrument` section, full patch-by-patch detail
+- `INSTRUMENTATION.md` — `make instrument` section, full patch-by-patch detail
 
 **Next module**: [Module 5 — Real User Monitoring (`make dem`)](Module-5-Real-User-Monitoring.md)

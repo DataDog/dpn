@@ -178,9 +178,9 @@ plus the Terraform resources if this is the end of the session.
 - Synthetic Monitoring: https://docs.datadoghq.com/synthetics/
 - Synthetic → APM correlation: https://docs.datadoghq.com/synthetics/apm/
 - Generate metrics from spans: https://docs.datadoghq.com/tracing/trace_pipeline/generate_metrics/
-- `sample/impl/USECASES.md` — full facilitator script for all three scenarios (situation,
+- `USECASES.md` — full facilitator script for all three scenarios (situation,
   mechanism, exact monitor queries)
-- `sample/impl/INSTRUMENTATION.md` — `make tf-apply-dd` section
+- `INSTRUMENTATION.md` — `make tf-apply-dd` section
 
 **Next module**: [Module 8 — AWS/EKS Deployment](Module-8-AWS-EKS-Deployment.md) — if running this
 lab on AWS rather than a local cluster.

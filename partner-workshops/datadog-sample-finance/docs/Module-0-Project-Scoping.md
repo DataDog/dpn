@@ -4,7 +4,7 @@
 
 Before any `make` target runs, a Datadog deployment needs a scope. This module walks the
 partner-scoping methodology using **Meridian Financial** — the fictional customer this entire
-hands-on lab (`sample/impl`) models: a mid-market financial services company that processes
+hands-on lab (`partner-workshops/datadog-sample-finance`) models: a mid-market financial services company that processes
 payments, manages customer accounts, runs nightly reconciliation, and screens transactions for
 fraud asynchronously.
 
@@ -23,7 +23,7 @@ is run, while you're still deciding what to build and why.
 
 ## Step 1 — Read the Architecture
 
-Meridian Financial's platform (see `sample/impl/README.md` for the full diagram):
+Meridian Financial's platform (see `README.md` for the full diagram):
 
 | Service | Language | Role |
 |---|---|---|

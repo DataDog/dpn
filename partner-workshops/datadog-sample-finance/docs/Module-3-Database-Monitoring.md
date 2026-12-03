@@ -93,7 +93,7 @@ real query, and a clean reversal.
 - Database Monitoring: https://docs.datadoghq.com/database_monitoring/
 - DBM — PostgreSQL self-hosted setup: https://docs.datadoghq.com/database_monitoring/setup_postgres/selfhosted/
 - DBM + APM correlation: https://docs.datadoghq.com/database_monitoring/connect_dbm_and_apm/
-- `sample/impl/INSTRUMENTATION.md` — `make dbm` section, full validate/troubleshoot detail
+- `INSTRUMENTATION.md` — `make dbm` section, full validate/troubleshoot detail
 - Preview ahead: Module 7's diagnosis lab Scenario 1 drops the index this same query relies on —
   worth remembering this module's `ledger.velocity_check` query name for later.
 

@@ -115,6 +115,6 @@ mask on at least one form field.
 - Browser RUM: https://docs.datadoghq.com/real_user_monitoring/browser/
 - RUM Session Replay: https://docs.datadoghq.com/real_user_monitoring/session_replay/
 - RUM Privacy / PII masking: https://docs.datadoghq.com/real_user_monitoring/session_replay/privacy_options/
-- `sample/impl/INSTRUMENTATION.md` — `make dem` section, full API schema
+- `INSTRUMENTATION.md` — `make dem` section, full API schema
 
 **Next module**: [Module 6 — Security (`make security`)](Module-6-Security.md)

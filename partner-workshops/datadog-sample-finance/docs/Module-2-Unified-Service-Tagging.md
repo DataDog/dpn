@@ -110,6 +110,6 @@ reversible log→trace jump for at least one service.
 - Unified Service Tagging: https://docs.datadoghq.com/getting_started/tagging/unified_service_tagging/
 - Log-Trace Correlation: https://docs.datadoghq.com/tracing/other_telemetry/connect_logs_and_traces/
 - Tag Policies: https://docs.datadoghq.com/monitors/settings/
-- `sample/impl/INSTRUMENTATION.md` — `make tags` section, full patch-by-patch detail
+- `INSTRUMENTATION.md` — `make tags` section, full patch-by-patch detail
 
 **Next module**: [Module 3 — Database Monitoring (`make dbm`)](Module-3-Database-Monitoring.md)

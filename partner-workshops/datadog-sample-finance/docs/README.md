@@ -1,6 +1,6 @@
 # DPN Implementation Workshop — Meridian Financial Curriculum
 
-Partner-training curriculum for the hands-on lab in this repo (`sample/impl`), organized around
+Partner-training curriculum for the hands-on lab in this repo (`partner-workshops/datadog-sample-finance`), organized around
 the actual `make` pipeline instead of Datadog product pillars — each module maps to one real
 pipeline stage, so "what did we just do" always has a concrete answer: the `make` target you ran.
 
