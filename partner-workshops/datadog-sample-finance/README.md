@@ -93,8 +93,9 @@ The app runs on Kubernetes. You need either a local cluster or an AWS account �
 | **kind** | `brew install kind && kind create cluster` | Kubernetes-in-Docker, popular for CI. |
 | **k3d** | `brew install k3d && k3d cluster create finance` | k3s in Docker. Fast startup. |
 | **minikube** | `brew install minikube && minikube start` | Feature-rich, good driver support. |
+| **Colima** | `brew install colima && colima start --kubernetes` | Lightweight Docker Desktop alternative on macOS. |
 
-> **Image loading:** Docker Desktop / Rancher Desktop pick up locally built images automatically. Other tools need an explicit load step — see [Redeploy & Teardown](#redeploy--teardown).
+> **Image loading:** Docker Desktop / Rancher Desktop pick up locally built images automatically. For kind, k3d, minikube and Colima, run `make load-images` after every `make build` — it detects the runtime from your current `kubectl` context.
 
 > **Note:** Synthetic tests won't work against a local cluster unless you configure a private location — your cluster isn't reachable from Datadog's public testing infrastructure.
 
@@ -127,7 +128,7 @@ cp .env.example .env
 
 ## Credentials
 
-All credentials for local development are pre-set in `.env` and `deploy/kubernetes/base/02-secrets.yaml`. No manual substitution needed for the first run — just `make deploy-k8s`.
+Application credentials for local development are pre-set in `deploy/kubernetes/base/02-secrets.yaml`. No manual substitution needed for the first run. `.env` (copied from `.env.example`) is only needed for Datadog keys, from [Adding Datadog](#adding-datadog) onward.
 
 ### Application credentials
 
@@ -199,10 +200,20 @@ The app runs cleanly with no Datadog config. No API key needed for the first run
 
 ```bash
 make build            # build all service images
+make load-images      # kind / k3d / minikube / Colima only — no-op on Docker Desktop / Rancher Desktop
 make deploy-k8s       # deploy the app + in-cluster traffic generator
 ```
 
-> Loading images into non-Docker-Desktop clusters (kind/k3d/minikube/Colima) needs an extra step — see [Redeploy & Teardown](#redeploy--teardown).
+> **Order of operations** — follow these stages in order; do not skip stage 1.
+>
+> 1. `make build` → `make load-images` → `make deploy-k8s` — no Datadog key needed; all 12 pods must be Running before you continue.
+> 2. `cp .env.example .env`, set `DD_API_KEY` / `DD_APP_KEY` → `make deploy-k8s-dd`.
+> 3. `make tags` → `make instrument` → `make build` → `make load-images` → `make deploy-k8s`.
+> 4. Optional stages: `make dbm`, `make dem`, `make security`, `make tf-apply-dd`.
+>
+> `make tags` must run before `make instrument`. Every stage that patches files needs a rebuild + redeploy. Do not hand-edit patched files (`package.json`, manifests, source) — the patches are applied with `patch --forward` and silently skip hunks that no longer match. Reset with `make un<stage>` or `git checkout <file>`.
+>
+> **AWS EKS:** use `make build-ecr` instead of `make build` + `make load-images`, and `make deploy-k8s-eks` instead of `make deploy-k8s` — see [AWS EKS](#aws-eks).
 
 **Confirm it's working:**
 ```bash
@@ -291,16 +302,7 @@ Every instrumentation stage above patches source files or manifests; **none of i
 | Frontend only (`dem`) | recreate the `frontend-dashboard` ConfigMap from `frontend-stub/index.html` and `kubectl rollout restart deployment/frontend -n finance` | same, after patching the Keycloak public URL — see [AWS EKS](#aws-eks) |
 | Datadog resources (`tf-apply-dd`) | no redeploy — Terraform applies directly | same |
 
-Image loading into non-Docker-Desktop local clusters: `kind load docker-image`, `k3d image import`, `minikube image load`, or for Colima (containerd) `docker save ... | colima ssh -- sudo ctr -n k8s.io image import -`.
-
-> For Datadog employees using colima
-> ```bash
-> make build
-> for svc in gateway-api account-service transaction-service fraud-detection notification-service batch-processor; do
->   docker save finance-sample-app-$svc\:latest | colima ssh -- sudo ctr -n=k8s.io images import -
-> done
-> make deploy-k8s
-> ```
+Image loading into non-Docker-Desktop local clusters (kind, k3d, minikube, Colima): run `make load-images` after `make build`.
 
 Exact commands per stage are in each target's `make help` entry and in [INSTRUMENTATION.md](./INSTRUMENTATION.md).
 
