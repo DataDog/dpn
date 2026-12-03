@@ -31,7 +31,7 @@
 #                                        # exported above, Keycloak works on first boot, no restart needed
 #   make deploy-k8s-dd                  # deploy Datadog Agent (auto-detects EKS)
 
-.PHONY: all build build-ecr version test test-traffic deploy-k8s deploy-k8s-eks deploy-k8s-dd undeploy-k8s teardown instrument uninstrument tags untag dbm undbm security unsecurity dem undem create-dd-secret tf-plan-aws tf-apply-aws tf-configure-kubectl check-eks-kubeconfig frontend-url tf-destroy-aws sync-synthetics-config tf-plan-dd tf-apply-dd tf-destroy-dd scenario-1 unscenario-1 scenario-2 unscenario-2 scenario-3 unscenario-3 help
+.PHONY: all build load-images build-ecr version test test-traffic deploy-k8s deploy-k8s-eks deploy-k8s-dd undeploy-k8s teardown instrument uninstrument tags untag dbm undbm security unsecurity dem undem create-dd-secret tf-plan-aws tf-apply-aws tf-configure-kubectl check-eks-kubeconfig frontend-url tf-destroy-aws sync-synthetics-config tf-plan-dd tf-apply-dd tf-destroy-dd scenario-1 unscenario-1 scenario-2 unscenario-2 scenario-3 unscenario-3 help
 
 # Resolve DD_VERSION once so all targets share the same value.
 # Falls back to 'dev' when git is not available (e.g. in a bare CI image).
@@ -570,12 +570,7 @@ undem:
 ## build: [Build & Test] Build all service images for the local platform.
 ##        Images are tagged finance-sample-app-<service>:latest and :<DD_VERSION> (git short SHA).
 ##        Docker Desktop / Rancher Desktop: images are available in the cluster immediately.
-##        Other tools — load after building:
-##          kind:     kind load docker-image finance-sample-app-<svc>:latest
-##          k3d:      k3d image import finance-sample-app-<svc>:latest
-##          minikube: minikube image load finance-sample-app-<svc>:latest
-##        Then rolling-restart to pick up new images:
-##          kubectl rollout restart deployment -n finance
+##        Other tools (kind, k3d, minikube, Colima) — run 'make load-images' after building.
 build:
 	@echo "Building all service images (DD_VERSION=$(DD_VERSION))..."
 	@for svc in gateway-api account-service transaction-service fraud-detection notification-service batch-processor; do \
@@ -586,12 +581,34 @@ build:
 		             ./$$svc; \
 	done
 	@echo ""
-	@echo "✓ All images built. To deploy to local k3s:"
-	@echo "  # Docker Desktop/Rancher Desktop: images available immediately — no load step needed."
-	@echo "  # kind:     kind load docker-image finance-sample-app-<svc>:latest"
-	@echo "  # k3d:      k3d image import finance-sample-app-<svc>:latest"
-	@echo "  # minikube: minikube image load finance-sample-app-<svc>:latest"
-	@echo "  kubectl rollout restart deployment -n finance"
+	@echo "✓ All images built. Next:"
+	@echo "  make load-images   # no-op on Docker Desktop / Rancher Desktop"
+	@echo "  make deploy-k8s"
+
+## load-images: [Build & Test] Load the locally built images into the current local cluster.
+##              Detects the runtime from the current kubectl context:
+##                docker-desktop / rancher-desktop → nothing to do
+##                kind-<name>  → kind load docker-image --name <name>
+##                k3d-<name>   → k3d image import -c <name>
+##                minikube     → minikube image load
+##                colima       → docker save | colima ssh -- sudo ctr -n k8s.io images import -
+load-images:
+	@CTX=$$(kubectl config current-context); \
+	echo "Loading images into context '$$CTX'..."; \
+	for svc in gateway-api account-service transaction-service fraud-detection notification-service batch-processor; do \
+		img="finance-sample-app-$${svc}:latest"; \
+		case "$$CTX" in \
+			docker-desktop|rancher-desktop) echo "  images already visible to the cluster — nothing to do"; exit 0 ;; \
+			kind-*)   echo "  → $$img"; kind load docker-image "$$img" --name "$${CTX#kind-}" || exit 1 ;; \
+			k3d-*)    echo "  → $$img"; k3d image import "$$img" -c "$${CTX#k3d-}" || exit 1 ;; \
+			minikube) echo "  → $$img"; minikube image load "$$img" || exit 1 ;; \
+			colima)   echo "  → $$img"; docker save "$$img" | colima ssh -- sudo ctr -n k8s.io images import - >/dev/null || exit 1 ;; \
+			colima-*) echo "  → $$img"; docker save "$$img" | colima ssh -p "$${CTX#colima-}" -- sudo ctr -n k8s.io images import - >/dev/null || exit 1 ;; \
+			arn:aws:eks:*|*eks*) echo "EKS context '$$CTX' — images come from ECR. Run 'make build-ecr' instead."; exit 1 ;; \
+			*) echo "ERROR: unknown context '$$CTX'. Load images manually (see README Quick Start)."; exit 1 ;; \
+		esac; \
+	done; \
+	echo "✓ Images loaded."
 
 ## build-ecr: [Build & Test] Build all service images for linux/amd64 and push directly to ECR.
 ##            Use this when deploying to EKS from an Apple Silicon (ARM) Mac.

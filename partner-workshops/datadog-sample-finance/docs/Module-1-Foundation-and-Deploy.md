@@ -94,11 +94,9 @@ demonstrating before turning anything on.
 
 ```bash
 make build            # build all 6 service images + traffic-generator
+make load-images      # kind / k3d / minikube / Colima only — no-op on Docker Desktop / Rancher Desktop
 make deploy-k8s       # deploy the app into the finance namespace
 ```
-
-> Non-Docker-Desktop clusters (kind/k3d/minikube/Colima) need an explicit image-load step — see
-> the README's Redeploy & Teardown section for the exact command per tool.
 
 **Confirm it's running:**
 ```bash

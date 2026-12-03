@@ -20,7 +20,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.0"
+      version = "6.74.0"
     }
     # datadog provider is only needed when uncommenting the Datadog integration
     # resources below (monitors, dashboards, AWS integration link).
@@ -105,7 +105,7 @@ data "aws_availability_zones" "available" {
 
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.0"
+  version = "6.9.0"
 
   name = "${var.cluster_name}-vpc"
   cidr = "10.0.0.0/16"
@@ -137,7 +137,7 @@ module "vpc" {
 
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "~> 21.0"
+  version = "21.30.2"
 
   name               = var.cluster_name
   kubernetes_version = var.eks_kubernetes_version

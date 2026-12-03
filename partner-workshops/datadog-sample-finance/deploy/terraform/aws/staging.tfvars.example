@@ -52,5 +52,5 @@ node_group_min_size     = 2
 node_group_max_size     = 6
 node_group_desired_size = 3
 
-eks_kubernetes_version = "1.30"
+eks_kubernetes_version = "1.37"
 log_retention_days     = 30
