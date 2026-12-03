@@ -56,8 +56,9 @@ See [INSTRUMENTATION.md's Step 2](../INSTRUMENTATION.md#step-2--unified-service-
 
 Run `make instrument` from the repository root. It applies `scripts/patches/transaction-service.patch`,
 which requires `dd-trace` at the very **top** of `src/index.js` (before any other `require`) and
-initialises the tracer with `DD_SERVICE` / `DD_ENV` / `DD_VERSION` / `DD_AGENT_HOST`, and adds
-`dd-trace` to `package.json`. Run `make uninstrument` to reverse.
+initialises the tracer with `DD_SERVICE` / `DD_ENV` / `DD_VERSION` / `DD_AGENT_HOST`.
+`dd-trace` is already a base dependency in `package.json` (inert until `init()` runs). Run
+`make uninstrument` to reverse.
 
 In Kubernetes, the Admission Controller (Step 1) already injects `dd-trace` automatically via
 `NODE_OPTIONS=--require dd-trace/init` — `make instrument` is mainly useful for local/non-k8s runs,
