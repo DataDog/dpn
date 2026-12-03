@@ -16,7 +16,9 @@
 #   # or directly:
 #   bash scripts/aws-force-destroy.sh [profile] [region] [cluster_name] [environment]
 #
-# Defaults: profile=partner, region=eu-west-1, cluster=finance-app, env=staging
+# Defaults: read from deploy/terraform/aws/staging.tfvars (aws_profile, aws_region,
+# cluster_name, environment); fallbacks: profile=partner, cluster=finance-app,
+# env=staging. Region has no fallback.
 # =============================================================================
 set -euo pipefail
 
@@ -34,9 +36,21 @@ for arg in "$@"; do
 done
 set -- "${ARGS[@]+${ARGS[@]}}"
 
-PROFILE="${1:-partner}"
-CLUSTER="${3:-finance-app}"
-ENV="${4:-staging}"
+# Defaults come from deploy/terraform/aws/staging.tfvars so the pre-cleanup below
+# targets the same cluster that 'terraform destroy' is about to remove. Explicit
+# positional args still win.
+TFVARS="deploy/terraform/aws/staging.tfvars"
+get_tfvar() {
+  [ -f "$TFVARS" ] || return 0
+  grep "^${1}[[:space:]=]" "$TFVARS" | head -1 | sed 's/.*=[ ]*//' | tr -d '"' | tr -d "'" | tr -d ' ' || true
+}
+
+PROFILE="${1:-$(get_tfvar aws_profile)}"
+PROFILE="${PROFILE:-partner}"
+CLUSTER="${3:-$(get_tfvar cluster_name)}"
+CLUSTER="${CLUSTER:-finance-app}"
+ENV="${4:-$(get_tfvar environment)}"
+ENV="${ENV:-staging}"
 
 # Region: prefer explicit arg ($2), then read from staging.tfvars.
 if [ -n "${2:-}" ]; then
