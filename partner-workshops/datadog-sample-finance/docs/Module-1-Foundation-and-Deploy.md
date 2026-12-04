@@ -92,6 +92,17 @@ Docs: https://docs.datadoghq.com/account_management/api-app-keys/
 The app runs cleanly with **zero** Datadog configuration — this is intentional, and worth
 demonstrating before turning anything on.
 
+Get only this folder of the public `DataDog/dpn` repo (sparse checkout):
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/DataDog/dpn.git
+cd dpn
+git sparse-checkout set partner-workshops/datadog-sample-finance
+cd partner-workshops/datadog-sample-finance
+```
+
+Then build and deploy:
+
 ```bash
 make build            # build all 6 service images + traffic-generator
 make load-images      # kind / k3d / minikube / Colima only — no-op on Docker Desktop / Rancher Desktop
@@ -152,8 +163,8 @@ Agent, and a documented org configuration — the clean baseline every later mod
 - SAML SSO: https://docs.datadoghq.com/account_management/saml/
 - Teams: https://docs.datadoghq.com/account_management/teams/
 - API & Application Keys: https://docs.datadoghq.com/account_management/api-app-keys/
-- `sample/impl/README.md` — full architecture, credentials, and Quick Start reference
-- `sample/impl/TROUBLESHOOTING.md` — layer-by-layer diagnostic model if anything above doesn't
+- `README.md` — full architecture, credentials, and Quick Start reference
+- `TROUBLESHOOTING.md` — layer-by-layer diagnostic model if anything above doesn't
   come up clean
 
 **Next module**: [Module 2 — Unified Service Tagging (`make tags`)](Module-2-Unified-Service-Tagging.md)

@@ -114,6 +114,6 @@ custom threat rule configured for Meridian Financial.
 - Application Security (ASM): https://docs.datadoghq.com/security/application_security/
 - Cloud Workload Security (CWS): https://docs.datadoghq.com/security/cloud_workload_security/
 - Cloud Security Posture Management (CSPM): https://docs.datadoghq.com/security/cloud_security_management/misconfigurations/
-- `sample/impl/INSTRUMENTATION.md` — `make security` section
+- `INSTRUMENTATION.md` — `make security` section
 
 **Next module**: [Module 7 — Dashboards, Monitors & the Diagnosis Lab (`make tf-apply-dd`)](Module-7-Dashboards-Monitors-Diagnosis-Lab.md)

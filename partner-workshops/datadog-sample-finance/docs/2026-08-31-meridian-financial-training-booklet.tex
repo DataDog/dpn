@@ -151,7 +151,7 @@ Workshop -- Meridian Financial}\\[1.2cm]
     \centering\vspace{10pt}
     {\large\bfseries\color{white}9 Modules $\cdot$ make-Pipeline Hands-On Lab}\\[6pt]
     {\normalsize\color{ddlightpurple}Organized around the real \texttt{make} targets in
-    \texttt{sample/impl}, not product pillars}\\[10pt]
+    \texttt{datadog-sample-finance}, not product pillars}\\[10pt]
   \end{minipage}%
 }
 
@@ -262,8 +262,18 @@ App key & Authenticates API calls on a user's behalf & Each individual user\\
 by default. Using the Key ID causes \texttt{401 Unauthorized} on every \texttt{terraform apply}.}
 
 \subsection{Deploy Meridian Financial cold}
+Get only this folder of the public \texttt{DataDog/dpn} repo (sparse checkout):
+\begin{lstlisting}
+git clone --filter=blob:none --sparse https://github.com/DataDog/dpn.git
+cd dpn
+git sparse-checkout set partner-workshops/datadog-sample-finance
+cd partner-workshops/datadog-sample-finance
+\end{lstlisting}
+
+Then build and deploy:
 \begin{lstlisting}
 make build            # build all 6 service images + traffic-generator
+make load-images      # kind/k3d/minikube/Colima only; no-op on Docker Desktop
 make deploy-k8s       # deploy the app into the finance namespace
 make deploy-k8s-dd    # install Operator, create secret, deploy the Agent
 \end{lstlisting}
@@ -655,7 +665,7 @@ deployment confirmed end-to-end, followed by a clean teardown with no orphaned A
 \vspace{1cm}
 \begin{center}
 {\small\color{ddgray} Source of truth for all modules:
-\texttt{sample/impl/INSTRUMENTATION.md}, \texttt{USECASES.md}, \texttt{README.md},
+\texttt{INSTRUMENTATION.md}, \texttt{USECASES.md}, \texttt{README.md},
 \texttt{TROUBLESHOOTING.md} -- this booklet summarizes, the repo governs.}
 \end{center}
 

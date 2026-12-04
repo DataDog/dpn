@@ -133,9 +133,9 @@ AWS resources.
 - Datadog on Kubernetes (Operator/Helm, Cluster Agent): https://docs.datadoghq.com/containers/kubernetes/
 - Datadog Operator: https://github.com/DataDog/datadog-operator
 - Terraform provider (Datadog resources): https://registry.terraform.io/providers/DataDog/datadog/latest/docs
-- `sample/impl/README.md` — AWS EKS section, full reference for every command above
+- `README.md` — AWS EKS section, full reference for every command above
 - `deploy/terraform/aws/variables.tf` — custom domain / ACM certificate reference
-- `sample/impl/TROUBLESHOOTING.md` — layer-by-layer diagnostic model if the EKS path doesn't
+- `TROUBLESHOOTING.md` — layer-by-layer diagnostic model if the EKS path doesn't
   come up clean
 
 This is the last module in the curriculum — from here, the deployment is fully instrumented and

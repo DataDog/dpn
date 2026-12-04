@@ -31,7 +31,7 @@ directly from the spans below, not from a separate metrics client.
 |---|---|---|
 | `gateway-api` | `gateway-api.patch` | Uncomments `import ddtrace.profiling.auto`, `from ddtrace import patch_all, tracer`, and `patch_all()` in `main.py`, plus the `payment.authorize` / `account.balance_check` custom spans — all in the same patch. No pip dependency is added here; see the SSI note in Step 2 below |
 | `fraud-detection` | `fraud-detection.patch` | Uncomments `from ddtrace import patch_all`, `patch_all()`, `import ddtrace.profiling.auto` in `main.py`, plus `from ddtrace import tracer` and the `fraud.score` custom span in `listener.py` — same no-pip-dependency note as `gateway-api` |
-| `transaction-service` | `transaction-service.patch` | Uncomments the dd-trace APM init in `index.js`, adds `dd-trace` back to `package.json`, and the `payment.authorize` custom span in `payments.js` |
+| `transaction-service` | `transaction-service.patch` | Uncomments the dd-trace APM init in `index.js` and the `payment.authorize` custom span in `payments.js` (`dd-trace` itself is already a base dependency) |
 | `notification-service` | `notification-service.patch` | Uncomments `tracer.Start()` (APM), `profiler.Start()` (Continuous Profiler), and the `alert.send` custom span in `main.go` — all three in the same source banner |
 
 **Already active in source — no patch, always on:** `batch-processor` (`job.name` / `job.status` /
@@ -178,6 +178,6 @@ explicitly confirmed working — this is the prerequisite Module 7's capstone sc
 - Data Streams Monitoring: https://docs.datadoghq.com/data_streams/
 - Data Streams — Node.js manual checkpoints: https://docs.datadoghq.com/data_streams/nodejs/
 - Data Jobs Monitoring: https://docs.datadoghq.com/data_jobs/
-- `sample/impl/INSTRUMENTATION.md` — `make instrument` section, full patch-by-patch detail
+- `INSTRUMENTATION.md` — `make instrument` section, full patch-by-patch detail
 
 **Next module**: [Module 5 — Real User Monitoring (`make dem`)](Module-5-Real-User-Monitoring.md)
