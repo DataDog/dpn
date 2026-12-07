@@ -24,7 +24,7 @@ Datadog configuration. Follow the steps below to progressively enable each obser
 ### Step 1 — Enable the Datadog Agent (Admission Controller)
 
 The Admission Controller auto-injects the tracer library — see
-[INSTRUMENTATION.md's Single Step Instrumentation](../INSTRUMENTATION.md#single-step-instrumentation-admission-controller)
+[INSTRUMENTATION.md's Single Step Instrumentation](../INSTRUMENTATION.md#2-single-step-instrumentation-gating)
 for the full mechanism. For `notification-service`, expect a `datadog-lib-go-init` init container
 (injecting `dd-trace-go` via Orchestrion) once the Agent and Admission Controller are deployed.
 
@@ -40,7 +40,7 @@ DD_VERSION=1.0.0
 DD_AGENT_HOST=datadog-agent
 ```
 
-See [INSTRUMENTATION.md's Step 2](../INSTRUMENTATION.md#step-2--unified-service-tags-always-active) for why these tags matter.
+See [INSTRUMENTATION.md's `make tags`](../INSTRUMENTATION.md#make-tags) for why these tags matter.
 
 ### Step 3 — Enable APM Tracing
 
@@ -197,4 +197,4 @@ Reference: https://docs.datadoghq.com/synthetics/
 | Data Streams Monitoring — Go | https://docs.datadoghq.com/data_streams/go/ |
 | Runtime metrics — Go | https://docs.datadoghq.com/tracing/metrics/runtime_metrics/go/ |
 
-For general Datadog docs, see [INSTRUMENTATION.md's Key references](../INSTRUMENTATION.md#key-references).
+For general Datadog docs, see [README's Key Datadog documentation](../README.md#key-datadog-documentation).

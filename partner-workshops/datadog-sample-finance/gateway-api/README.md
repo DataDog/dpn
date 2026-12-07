@@ -153,7 +153,7 @@ Work through these steps in order. Each step builds on the previous one.
 
 9. **Database Monitoring for PostgreSQL (DBM)**
    `gateway-api` does not query PostgreSQL directly — DBM is configured entirely on the Agent
-   side against `postgres-ledger`. See [INSTRUMENTATION.md's Step 9](../INSTRUMENTATION.md#step-9--database-monitoring-postgresql)
+   side against `postgres-ledger`. See [INSTRUMENTATION.md's `make dbm`](../INSTRUMENTATION.md#make-dbm)
    for the full setup. Note that `deploy/kubernetes/datadog/checks/postgres-check.yaml` serves two
    purposes in one file: the SQL prerequisites (monitoring user, `pg_stat_statements`) live in its
    **header comments**, while the Agent check config (`postgres.d/conf.yaml`) is the file's **body**.
@@ -204,4 +204,4 @@ Work through these steps in order. Each step builds on the previous one.
 | Custom instrumentation — Python | https://docs.datadoghq.com/tracing/trace_collection/custom_instrumentation/python/ |
 | Continuous Profiler — Python | https://docs.datadoghq.com/profiler/enabling/python/ |
 
-For general Datadog docs, see [INSTRUMENTATION.md's Key references](../INSTRUMENTATION.md#key-references).
+For general Datadog docs, see [README's Key Datadog documentation](../README.md#key-datadog-documentation).

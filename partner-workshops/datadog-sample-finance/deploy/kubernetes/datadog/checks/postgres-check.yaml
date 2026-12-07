@@ -15,7 +15,7 @@
 #         subPath: conf.yaml
 #
 # Requires the DBM PostgreSQL role to exist first — run 'make dbm-setup'
-# (auto-run by 'make deploy-k8s-dd'). See INSTRUMENTATION.md Step 9.
+# (run by 'make dbm'). See INSTRUMENTATION.md 'make dbm'.
 #
 # Docs: https://docs.datadoghq.com/database_monitoring/setup_postgres/selfhosted/
 # Docs: https://docs.datadoghq.com/database_monitoring/

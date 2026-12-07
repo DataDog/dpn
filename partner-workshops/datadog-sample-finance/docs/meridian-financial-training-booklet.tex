@@ -1,6 +1,6 @@
 % =====================================================================
 % Meridian Financial — DPN Implementation Workshop Booklet
-% Compile: pdflatex 2026-08-31-meridian-financial-training-booklet.tex (run twice for refs)
+% Compile: pdflatex meridian-financial-training-booklet.tex (run twice for refs)
 % =====================================================================
 \documentclass[10pt,a4paper]{article}
 
@@ -614,7 +614,7 @@ and why. Reverse all three, then \texttt{tf-destroy-dd} if ending the session.}
 \objectivebox{
 \begin{itemize}\setlength\itemsep{0pt}
 \item Provision EKS/VPC/ECR/IAM via Terraform and confirm the cluster is reachable
-\item Understand the two AWS-specific integration points this app needs
+\item Understand why Keycloak's public URL must be known before deploying
 \item Tear down AWS resources in the correct order
 \end{itemize}}
 
@@ -625,22 +625,31 @@ profile, Terraform $\geq$ 1.5.
 curriculum's development. \textbf{It has not been validated end-to-end on AWS EKS} -- treat it
 as untested territory on this path, and verify it yourself before relying on it with a customer.}
 
+\textbf{Before the first apply}, choose Keycloak's certificate in \texttt{staging.tfvars}:
+\textbf{A} self-signed (leave \texttt{domain\_name} empty), \textbf{B} custom domain with a
+Route~53 zone in this account (set \texttt{domain\_name} + \texttt{route53\_zone\_id}), or
+\textbf{C} custom domain with DNS elsewhere (set \texttt{domain\_name} only -- manual DNS records,
+see \texttt{AWS-KEYCLOAK.md}).
+
 \begin{lstlisting}
 aws sso login --profile <profile>
 make tf-plan-aws && make tf-apply-aws     # provisions EKS/VPC/ECR/IAM/NLB, ~15-20 min
 make tf-configure-kubectl && kubectl get nodes
+
+# Export Keycloak's public URL BEFORE deploying (Option A shown;
+# use frontend_keycloak_acm_url for Option B or C)
+export FE_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_keycloak_https_url)
+export DASH_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_url)
+eval "$(cd deploy/terraform/aws && terraform output -raw ecr_login_command)"
 make build-ecr && make deploy-k8s-eks
 \end{lstlisting}
 
-Two AWS-specific integration points Terraform doesn't own: Keycloak's public URL (patch the
-\texttt{app-config} ConfigMap and the frontend HTML to point at the NLB) and Keycloak's allowed
-CORS origins (the realm import hardcodes \texttt{localhost} -- patch via \texttt{kcadm.sh} after
-the NLB hostname is known). Both are detailed in Module 8's full write-up
-(\texttt{docs/Module-8-AWS-EKS-Deployment.md}).
+With \texttt{FE\_URL}/\texttt{DASH\_URL} exported, \texttt{make deploy-k8s-eks} writes Keycloak's
+public URL into \texttt{app-config} and the realm import, so login works on the first boot.
 
-\tipbox{Both patches are \textbf{in-memory only} -- Keycloak runs \texttt{start-dev} with an
-in-process H2 database, so any pod restart wipes them back to \texttt{localhost}-only. If login
-fails with \texttt{Failed to fetch} again after working before, re-apply the CORS patch.}
+\tipbox{Forgot to export them? Login fails with \texttt{NetworkError}. The live-patch fix is in
+\texttt{AWS-KEYCLOAK.md} -- it is \textbf{in-memory only} (Keycloak runs \texttt{start-dev} with
+H2), so any Keycloak restart wipes it. Exporting before deploy avoids this entirely.}
 
 \begin{lstlisting}
 make deploy-k8s-dd
@@ -650,7 +659,7 @@ make tf-destroy-dd
 make tf-destroy-aws
 \end{lstlisting}
 
-\exercisebox{Provision, deploy, patch Keycloak's URL and CORS origins, log in via the NLB URL,
+\exercisebox{Provision, export \texttt{FE\_URL}/\texttt{DASH\_URL}, deploy, log in via the NLB URL,
 apply Datadog resources, then tear down completely. \textit{Expected outcome:} a working EKS
 deployment confirmed end-to-end, followed by a clean teardown with no orphaned AWS resources.}
 
@@ -665,7 +674,7 @@ deployment confirmed end-to-end, followed by a clean teardown with no orphaned A
 \vspace{1cm}
 \begin{center}
 {\small\color{ddgray} Source of truth for all modules:
-\texttt{INSTRUMENTATION.md}, \texttt{USECASES.md}, \texttt{README.md},
+\texttt{INSTRUMENTATION.md}, \texttt{USECASES.md}, \texttt{README.md}, \texttt{AWS-KEYCLOAK.md},
 \texttt{TROUBLESHOOTING.md} -- this booklet summarizes, the repo governs.}
 \end{center}
 

@@ -1,66 +1,46 @@
 # Meridian Financial — Instrumentation Guide
 
-This guide covers **what each observability signal enables and how to turn it on**, one pipeline stage at a time. Rebuilding images and redeploying to Kubernetes — for both local and AWS/EKS — are covered once, right below, in [Rebuilding & redeploying](#rebuilding--redeploying). Each stage section below just tells you which category applies.
+What each observability signal enables and how to turn it on, one stage at a time. Every stage follows the same shape: **What → Enable → Verify → Reverse**. Back to the [README](./README.md) · Something broken? [TROUBLESHOOTING.md](./TROUBLESHOOTING.md).
 
 ---
 
 ## Quick Start
 
-Everything below is opt-in and commented out by default. The full pipeline, in order:
+Everything is opt-in and **commented out by default**. A fresh `make deploy-k8s` + `make deploy-k8s-dd` enables none of it. Run the stages in this order (`make tags` **before** `make instrument`):
 
-```bash
-make tags          # Unified Service Tagging + log injection
-make dbm           # Database Monitoring (PostgreSQL)
-make instrument    # APM custom spans + Single Step Instrumentation + Continuous Profiler + DSM/DJM
-make dem           # Digital Experience Monitoring (Browser RUM)
-make security      # ASM + CWS + CSPM
-make tf-apply-dd   # Dashboards, monitors, SLOs, synthetics
-```
+| Stage | Enable | Adds | Reverse | Redeploy |
+|---|---|---|---|---|
+| [Tags](#make-tags) | `make tags` | Unified Service Tagging + log–trace correlation | `make untag` | A |
+| [DBM](#make-dbm) | `make dbm` | Database Monitoring for PostgreSQL | `make undbm` | C |
+| [Instrument](#make-instrument) | `make instrument` | APM custom spans, Single Step Instrumentation, Profiler, DSM/DJM | `make uninstrument` | A |
+| [DEM](#make-dem) | `make dem` | Browser RUM + Session Replay | `make undem` | ConfigMap, see below |
+| [Security](#make-security) | `make security` | ASM, CWS, CSPM | `make unsecurity` | C (Agent) + B (apps) |
+| [Datadog resources](#make-tf-apply-dd) | `make tf-apply-dd` | Monitors, SLOs, dashboard, synthetics, log pipeline | `make tf-destroy-dd` | none |
 
-Every stage has a reverse target (`make untag`, `make undbm`, `make uninstrument`, `make undem`, `make unsecurity`, `make tf-destroy-dd`) and is idempotent — running it twice in a row without reversing first is a safe no-op (tracked via a `.{stage}-applied` sentinel file).
-
-**Nothing here is automatic.** A fresh `make deploy-k8s` + `make deploy-k8s-dd` does **not** enable Single Step Instrumentation, DBM, ASM/CWS/CSPM, UST, log injection, or RUM — all six manifests and the Agent config ship with these commented out. Each section below is the single source of truth for its stage's workflow.
+Every stage is idempotent: running it twice without reversing first is a safe no-op (tracked via a `.{stage}-applied` sentinel file). Do not hand-edit patched files — patches use `patch --forward` and silently skip hunks that no longer match. Reset with the reverse target or `git checkout <file>`.
 
 ---
 
 ## Rebuilding & redeploying
 
-Every stage below falls into one of three categories. Each stage section names its category instead of repeating the commands.
+A stage patches source files or manifests. **Nothing takes effect until you redeploy.** Find the category in the table above, then use the matching row:
 
-**Category A — source code changed → full rebuild + redeploy**
-- Local: `make build`, then re-import the image into your cluster if it doesn't pick up the new build automatically, then `make deploy-k8s`.
+| Category | When | Local | AWS/EKS |
+|---|---|---|---|
+| **A** | Source or image changed | `make build && make load-images && make deploy-k8s` | `make build-ecr && make deploy-k8s-eks` |
+| **B** | Manifest only (env var / label / annotation) | `make deploy-k8s` | `make deploy-k8s-eks` |
+| **C** | Datadog Agent config | `kubectl apply -k deploy/kubernetes/datadog/agent && kubectl rollout restart daemonset/datadog-agent -n datadog` | `kubectl apply -k deploy/kubernetes/overlays/eks-datadog && kubectl rollout restart daemonset/datadog-agent -n datadog` |
 
-> Re-importing locally depends on which local Kubernetes you're running — a quick reference (images are tagged `finance-sample-app-<svc>:latest`):
->
-> - **Docker Desktop / Rancher Desktop** — no re-import needed, the daemon is shared with the cluster.
-> - **kind** — `kind load docker-image finance-sample-app-<svc>:latest`
-> - **k3d** — `k3d image import finance-sample-app-<svc>:latest`
-> - **minikube** — `minikube image load finance-sample-app-<svc>:latest`
-> - **Colima** (containerd) — `docker save finance-sample-app-<svc>:latest | colima ssh -- sudo ctr -n k8s.io image import -`
-
-- AWS/EKS: `make build-ecr && make deploy-k8s-eks`.
-
-**Category B — Kubernetes manifest changed only (env var / label / annotation toggle, no source touched) → redeploy only, no rebuild**
-- Local: `make deploy-k8s` — AWS/EKS: `make deploy-k8s-eks`.
-- `kubectl apply` updates the Deployment spec directly and triggers its own rollout — no separate `kubectl rollout restart` needed.
-
-**Category C — Datadog Agent config changed → Agent only, app untouched**
-- Local: `kubectl apply -k deploy/kubernetes/datadog/agent && kubectl rollout restart daemonset/datadog-agent -n datadog`
-- AWS/EKS: `kubectl apply -k deploy/kubernetes/overlays/eks-datadog && kubectl rollout restart daemonset/datadog-agent -n datadog`
-
-| Stage | Category |
-|---|---|
-| `make tags` | A |
-| `make dbm` | C |
-| `make instrument` | A |
-| `make dem` | special — its own ConfigMap flow, see below |
-| `make security` | C (Agent side) + B (app side) |
+- **B** needs no `kubectl rollout restart`: `kubectl apply` updates the Deployment spec and triggers its own rollout.
+- `make load-images` is only needed on kind, k3d, minikube and Colima. It detects the runtime from your `kubectl` context. On Docker Desktop and Rancher Desktop it is a no-op. Images are tagged `finance-sample-app-<svc>:latest`.
 
 ---
 
 ## `make tags`
 
 ### What it does
+
+**Why it matters:** `DD_ENV`/`DD_SERVICE`/`DD_VERSION` (+ `tags.datadoghq.com/*` pod labels) are what let Datadog group traces/logs/metrics by service and correlate deploys via Deployment Tracking. Log injection stitches JSON logs to APM traces so "View in APM" works from Log Management — without it, logs and traces exist independently. The log collection annotation tells the Agent which `source`/`service` to tag a pod's collected logs with, for correct pipeline parsing and faceting.
 
 Three narrated steps, applied via unified diff patches under `scripts/patches/tags/` (a separate directory from the top-level `scripts/patches/*.patch` used by `make instrument`, so the two lifecycles' globs never collide):
 
@@ -77,11 +57,7 @@ Three narrated steps, applied via unified diff patches under `scripts/patches/ta
 >
 > **Step (c)'s patches assume `make tags` runs before `make instrument`** (the order the Quick Start already documents). `scripts/patches/instrument-sso/sso-*.patch` (see [`make instrument`](#make-instrument) → Single Step Instrumentation gating) rewrites the same `annotations:` block and expects step (c) to have already run — reversing the two makes both a no-op instead of an error, so always apply/reverse in the documented order.
 
-### Why it matters
-
-`DD_ENV`/`DD_SERVICE`/`DD_VERSION` (+ `tags.datadoghq.com/*` pod labels) are what let Datadog group traces/logs/metrics by service and correlate deploys via Deployment Tracking. Log injection stitches JSON logs to APM traces so "View in APM" works from Log Management — without it, logs and traces exist independently. The log collection annotation tells the Agent which `source`/`service` to tag a pod's collected logs with, for correct pipeline parsing and faceting.
-
-### Workflow
+### Enable
 
 ```bash
 make tags               # apply UST + log injection + log collection annotation patches
@@ -89,7 +65,11 @@ make tags               # apply UST + log injection + log collection annotation 
 
 Rebuild + redeploy — **Category A** (see [Rebuilding & redeploying](#rebuilding--redeploying)).
 
-### Reverse it
+### Verify
+
+Any trace or log should carry `env:staging service:<name> version:latest`. Log Explorer → click any log from a finance service → **View Trace** button appears once `dd.trace_id` is present. Log Explorer → `kube_namespace:finance` should show correctly source-tagged logs (e.g. `source:nodejs` for `transaction-service`) once the annotation is uncommented and the pod redeployed.
+
+### Reverse
 
 ```bash
 make untag               # re-comments all UST + log-injection + log collection annotation patches
@@ -97,15 +77,13 @@ make untag               # re-comments all UST + log-injection + log collection 
 
 Rebuild + redeploy again — Category A.
 
-### Validate
-
-Any trace or log should carry `env:staging service:<name> version:latest`. Log Explorer → click any log from a finance service → **View Trace** button appears once `dd.trace_id` is present. Log Explorer → `kube_namespace:finance` should show correctly source-tagged logs (e.g. `source:nodejs` for `transaction-service`) once the annotation is uncommented and the pod redeployed.
-
 ---
 
 ## `make dbm`
 
 ### What it does
+
+**Why it matters:** DBM needs the Agent to authenticate to Postgres via a dedicated read-only role to collect query metrics, live query samples, and EXPLAIN plans — without code changes to `account-service`/`batch-processor`.
 
 Two narrated steps, sentinel `.dbm-applied`:
 
@@ -114,11 +92,7 @@ Two narrated steps, sentinel `.dbm-applied`:
 
 Password source order for step (b): the `datadog-secret` `dbm-password` key, else `DATADOG_DBM_PASSWORD` in `.env`. If neither is set, step (b) is skipped and DBM stays off at the DB level even though the Agent-side patch is applied. **This is no longer auto-run by `make deploy-k8s-dd`** — run `make dbm` explicitly after `make create-dd-secret` / `make deploy-k8s-dd`.
 
-### Why it matters
-
-DBM needs the Agent to authenticate to Postgres via a dedicated read-only role to collect query metrics, live query samples, and EXPLAIN plans — without code changes to `account-service`/`batch-processor`.
-
-### Workflow
+### Enable
 
 ```bash
 make dbm
@@ -126,15 +100,7 @@ make dbm
 
 Redeploy the Agent to pick up the new mount — **Category C** (see [Rebuilding & redeploying](#rebuilding--redeploying)).
 
-### Reverse it
-
-```bash
-make undbm     # runs scripts/dbm-teardown.sql (revokes/drops the 'datadog' role), then reverses the Agent-side patch
-```
-
-`pg_stat_statements` the extension is left installed by `make undbm` — it's server-wide, not scoped to the role.
-
-### Validate
+### Verify
 
 Databases → Query Metrics — queries from `postgres-ledger` appear; open a sample → **Explain Plan** (available thanks to the `datadog.explain_statement` function from step (b)).
 
@@ -144,6 +110,14 @@ kubectl exec -n datadog daemonset/datadog-agent -c agent -- agent status
 # 'pg_stat_statements error' → make dbm step (b) hasn't run or failed
 # 'authentication failed'    → verify dbm-password in the datadog-secret
 ```
+
+### Reverse
+
+```bash
+make undbm     # runs scripts/dbm-teardown.sql (revokes/drops the 'datadog' role), then reverses the Agent-side patch
+```
+
+`pg_stat_statements` the extension is left installed by `make undbm` — it's server-wide, not scoped to the role.
 
 ---
 
@@ -241,7 +215,7 @@ kubectl get mutatingwebhookconfigurations datadog-webhook \
 ```
 
 Common causes:
-- **Label/annotation missing** — `make instrument` hasn't been run, or its patch failed (see [Makefile targets](#makefile-targets) → patch-failure recovery in [TROUBLESHOOTING.md](./TROUBLESHOOTING.md)).
+- **Label/annotation missing** — `make instrument` hasn't been run, or its patch failed (see [TROUBLESHOOTING.md](./TROUBLESHOOTING.md#4--instrumentation)).
 - **Operator not watching the namespace** — check `watchNamespaces` in Helm values.
 - **Webhook not reconciled** — `kubectl logs -n datadog deploy/datadog-cluster-agent | grep -i admission`. This webhook has `failurePolicy: Ignore`, so pods still start successfully with **no error at all** — the only symptom is instrumentation silently not happening.
 
@@ -267,7 +241,7 @@ DSM gives producer→consumer latency and consumer-lag visibility across the pay
 
 `make instrument` also prints a reminder that `service.datadog.yaml` already ships for all 6 services — there's no patch step for it, since these are static, git-committed metadata files with no on/off switch. See [Service Catalog: `service.datadog.yaml`](#service-catalog-servicedatadogyaml) below for the schema and how Datadog picks them up.
 
-### Workflow
+### Enable
 
 ```bash
 make instrument          # applies all 4 steps
@@ -275,7 +249,7 @@ make instrument          # applies all 4 steps
 
 Rebuild + redeploy — **Category A** (see [Rebuilding & redeploying](#rebuilding--redeploying)).
 
-### Reverse it
+### Reverse
 
 ```bash
 make uninstrument       # reverses in opposite order: DSM/DJM → profiler → SSI gating → APM spans
@@ -305,6 +279,8 @@ done
 
 ### What it does
 
+**Why it matters:** RUM captures real browser sessions for the finance dashboard — page loads, clicks, errors — and Session Replay lets you watch exactly what a user saw. This is the frontend counterpart to `make instrument`/APM, which only covers backend spans. Independent of `make instrument`, `make tags`, and `make tf-apply-dd` — Terraform no longer creates any RUM resource at all.
+
 1. Resolves `DD_API_KEY`/`DD_APP_KEY` via the shared `resolve_dd_keys` canned recipe — the same `.env` (local) / AWS Secrets Manager (EKS) resolution used by `make create-dd-secret` and `make tf-apply-dd`. No separate credential setup.
 2. Checks for an existing RUM application named `finance-frontend` (`GET /api/v2/rum/applications`, filtered client-side by name — the list endpoint has no server-side name filter) to avoid creating a duplicate on repeated runs.
 3. Creates one if none exists (`POST /api/v2/rum/applications`), or reuses the existing one's `id`/`client_token` (`GET /api/v2/rum/applications/{id}` — the list endpoint doesn't return `client_token`, only the single-resource GET does).
@@ -313,10 +289,6 @@ done
 6. Injects the credentials into the now-active `DD_RUM.init()` block via `sed`.
 
 Idempotent: tracked via `.dem-applied`. A second run without `make undem` first is a no-op. `make undem` reverses in the opposite order: restores the `REPLACE_WITH_*` placeholders first, then re-comments the `<script>` block.
-
-### Why it matters
-
-RUM captures real browser sessions for the finance dashboard — page loads, clicks, errors — and Session Replay lets you watch exactly what a user saw. This is the frontend counterpart to `make instrument`/APM, which only covers backend spans. Independent of `make instrument`, `make tags`, and `make tf-apply-dd` — Terraform no longer creates any RUM resource at all.
 
 ### API schema
 
@@ -368,7 +340,7 @@ The dashboard JS calls `appLog()`, wired to emit structured console events. Afte
 amount_bucket: amount < 100 ? '<100' : amount < 1000 ? '100-1000' : '>1000'
 ```
 
-### Workflow
+### Enable
 
 ```bash
 make dem                # create/find the RUM app, inject credentials into frontend-stub/index.html
@@ -383,7 +355,13 @@ kubectl create configmap frontend-dashboard \
 kubectl rollout restart deployment/frontend -n finance
 ```
 
-### Reverse it
+### Verify
+
+RUM → Applications → `finance-frontend` → Sessions → click any session → Session Replay available.
+
+Docs: https://docs.datadoghq.com/real_user_monitoring/browser/
+
+### Reverse
 
 ```bash
 make undem              # deletes the RUM application via the API, restores the frontend placeholders
@@ -391,17 +369,13 @@ make undem              # deletes the RUM application via the API, restores the 
 
 If `DD_API_KEY`/`DD_APP_KEY` can't be resolved, `make undem` fails with a clear error and leaves `.dem-applied`/`.dem-state.json`/the frontend untouched — retry once credentials are available.
 
-### Validate
-
-RUM → Applications → `finance-frontend` → Sessions → click any session → Session Replay available.
-
-Docs: https://docs.datadoghq.com/real_user_monitoring/browser/
-
 ---
 
 ## `make security`
 
 ### What it does
+
+**Why it matters:** These agent features turn on the threat-intake pipeline, eBPF runtime monitoring, and CIS benchmark checks; the tracer needs `DD_APPSEC_ENABLED=true` to actually instrument requests for SQLi/XSS/SSRF/business-logic threats.
 
 Two narrated steps, one sentinel (`.security-applied`):
 
@@ -435,11 +409,7 @@ features:
 | **CWS** | Agent eBPF (kernel) | Shell spawned in container, file writes, privilege escalation, syscall anomalies |
 | **CSPM** | Agent + cloud APIs | Privileged pods, exposed secrets, insecure RBAC, CIS / PCI-DSS findings |
 
-### Why it matters
-
-These agent features turn on the threat-intake pipeline, eBPF runtime monitoring, and CIS benchmark checks; the tracer needs `DD_APPSEC_ENABLED=true` to actually instrument requests for SQLi/XSS/SSRF/business-logic threats.
-
-### Workflow
+### Enable
 
 ```bash
 make security
@@ -449,13 +419,7 @@ Redeploy to activate — two categories, both from [Rebuilding & redeploying](#r
 - **Agent** (`asm`/`cws`/`cspm` feature blocks) — **Category C**.
 - **Apps** (`DD_APPSEC_ENABLED` env var only, no source touched) — **Category B**: just `make deploy-k8s` / `make deploy-k8s-eks`, no rebuild needed.
 
-### Reverse it
-
-```bash
-make unsecurity          # restores every file to its original commented-out state
-```
-
-### Validate
+### Verify
 
 ```bash
 # ASM active on gateway-api?
@@ -480,6 +444,12 @@ Docs:
 - ASM: https://docs.datadoghq.com/security/application_security/
 - CWS: https://docs.datadoghq.com/security/cloud_workload_security/
 - CSPM: https://docs.datadoghq.com/security/cloud_security_management/misconfigurations/
+
+### Reverse
+
+```bash
+make unsecurity          # restores every file to its original commented-out state
+```
 
 ---
 
@@ -535,13 +505,7 @@ Generated from real observed traffic (APM span aggregation on `env:staging`):
 
 Every test request carries `x-datadog-trace-id` automatically — click **View Trace** in any test result to jump to the full APM waterfall.
 
-### Reverse it
-
-```bash
-make tf-destroy-dd     # WARNING: deletes the log index (and all indexed logs), monitors, dashboard, SLOs
-```
-
-### Validate
+### Verify
 
 [Dashboards](https://app.datadoghq.com/dashboard/list) → search `Finance App`.
 
@@ -549,13 +513,21 @@ Docs:
 - Synthetic Monitoring: https://docs.datadoghq.com/synthetics/
 - Synthetic → APM correlation: https://docs.datadoghq.com/synthetics/apm/
 
+### Reverse
+
+```bash
+make tf-destroy-dd     # WARNING: deletes the log index (and all indexed logs), monitors, dashboard, SLOs
+```
+
 ---
 
-## Other signals (always on, not gated by a pipeline stage)
+## Appendix
+
+### Other signals (always on, not gated by a pipeline stage)
 
 A few signals are neither commented-out-by-default nor controlled by any `make` target above — they come from the base manifests or from `make deploy-k8s`/`make deploy-k8s-dd` unconditionally.
 
-### Structured JSON logs
+#### Structured JSON logs
 
 All six services always emit structured JSON to stdout, collected by the Agent DaemonSet's `/var/log/pods/` volume mount — that part is unconditional, not gated by any `make` target. The Agent-side **collection annotation** that tells it which `source`/`service` to tag those logs with, however, is *not* always-on: it ships commented out and is gated behind `make tags` (step (c) — see [`make tags`](#make-tags) above), e.g.:
 
@@ -566,7 +538,7 @@ annotations:
 
 **Validate:** Log Explorer → `kube_namespace:finance` (logs arrive either way); confirm `source`/`service` faceting only appears correctly once `make tags` has uncommented the annotation and the pod has redeployed.
 
-### ActiveMQ JMX metrics
+#### ActiveMQ JMX metrics
 
 Applied automatically by `make deploy-k8s-dd`:
 
@@ -582,11 +554,11 @@ kubectl apply -f deploy/kubernetes/datadog/checks/activemq-check.yaml
 
 ---
 
-## Service Catalog: `service.datadog.yaml`
+### Service Catalog: `service.datadog.yaml`
 
 A static, git-committed service metadata file — team ownership (`contacts`), links, lifecycle/tier — the counterpart to what Service Catalog otherwise infers at runtime from APM tags. One file per service, at the root of each service's directory (`gateway-api/service.datadog.yaml`, `account-service/service.datadog.yaml`, `transaction-service/service.datadog.yaml`, `fraud-detection/service.datadog.yaml`, `notification-service/service.datadog.yaml`, `batch-processor/service.datadog.yaml`).
 
-### Schema used in this repo
+#### Schema used in this repo
 
 Confirmed against `gateway-api/service.datadog.yaml` and `notification-service/service.datadog.yaml`:
 
@@ -619,17 +591,17 @@ spec:
     Public-facing REST API. Handles OIDC auth, routes to account-service and transaction-service.
 ```
 
-`metadata.{name,displayName,tags,links,contacts}` and `spec.{lifecycle,tier,type,languages,description}` — unaffected by Phase A's instrumentation changes.
+`metadata.{name,displayName,tags,links,contacts}` and `spec.{lifecycle,tier,type,languages,description}`.
 
-### How they're loaded
+#### How they're loaded
 
 Once Datadog's GitHub integration is installed (**Integrations → GitHub → Repo Configuration → "Link GitHub Account"**), Datadog automatically scans every repository it has read access to for files named `service.datadog.yaml` (and `entity.datadog.yaml`) **anywhere in the repo tree** — not just the root — with no explicit push or CI step required. The API is available as an alternative manual-import path for teams not using the GitHub integration.
 
 ---
 
-## Makefile targets
+### Makefile targets
 
-Instrumentation-lifecycle targets only. For build/deploy/AWS-infrastructure targets, see the [README](../README.md).
+Instrumentation-lifecycle targets only. For build/deploy/AWS-infrastructure targets, see the [README](./README.md).
 
 | Target | What it does |
 |---|---|
@@ -646,4 +618,4 @@ Instrumentation-lifecycle targets only. For build/deploy/AWS-infrastructure targ
 | `make tf-apply-dd` | Apply Datadog Terraform resources (monitors, SLOs, dashboard, synthetics, log pipeline) |
 | `make tf-destroy-dd` | Destroy Datadog Terraform resources |
 
-> **Port-forward note:** `make test` and `make test-traffic` connect to services from your laptop and need manual port-forwards first — see the [README](../README.md) for the commands. You normally don't need either: the in-cluster `traffic-generator` Deployment already generates continuous traffic with no port-forward needed for Datadog telemetry.
+> **Port-forward note:** `make test` and `make test-traffic` connect to services from your laptop and need manual port-forwards first — see the [README](./README.md) for the commands. You normally don't need either: the in-cluster `traffic-generator` Deployment already generates continuous traffic with no port-forward needed for Datadog telemetry.

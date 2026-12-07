@@ -33,18 +33,13 @@ doubt, the repo wins:
   stage (Modules 2–7)
 - [`../USECASES.md`](../USECASES.md) — full facilitator script for the three diagnosis-lab
   scenarios (Module 7)
-- [`../README.md`](../README.md) — architecture, credentials, AWS EKS reference (Module 8)
+- [`../README.md`](../README.md) — run locally, run on AWS EKS, architecture, credentials (Modules 1 and 8)
+- [`../AWS-KEYCLOAK.md`](../AWS-KEYCLOAK.md) — custom domains and Keycloak URL fixes on EKS (Module 8)
 - [`../TROUBLESHOOTING.md`](../TROUBLESHOOTING.md) — layer-by-layer diagnostic model when
   something doesn't come up clean
-
-## Superseded Content
-
-This replaces the earlier product-pillar-organized curriculum (`Module-0..6` at the vault root,
-one level up from this repo) — that older set is left untouched for now as a historical
-reference, not deleted as part of this rewrite.
 
 ## PDF Booklet
 
 A printable attendee booklet is built from these same modules — see
-`partner-training-booklet.tex` in this folder (or the pre-built `.pdf` alongside it) for the
+[`meridian-financial-training-booklet.tex`](meridian-financial-training-booklet.tex) in this folder (or the pre-built [`.pdf`](meridian-financial-training-booklet.pdf) alongside it) for the
 compiled version.

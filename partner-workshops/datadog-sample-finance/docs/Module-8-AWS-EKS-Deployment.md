@@ -4,13 +4,14 @@
 
 Everything in Modules 1–7 runs identically on a local Kubernetes cluster or on AWS EKS — the
 `make` targets are the same, just with an `-eks`/`-ecr` suffix at the deploy/build steps. This
-module is the AWS-specific path: provisioning EKS via Terraform, pointing the app's identity
-provider at a real load balancer, and tearing everything down cleanly afterward.
+module is the AWS-specific path: provisioning EKS via Terraform, telling the app's identity
+provider its real public URL, and tearing everything down cleanly afterward. It follows the
+README's [Run on AWS EKS](../README.md#run-on-aws-eks) section step by step.
 
 **Learning Objectives**
 - Provision EKS/VPC/ECR/IAM via Terraform and confirm the cluster is reachable
-- Understand the two AWS-specific integration points this app needs (Keycloak's public URL,
-  Keycloak's allowed CORS origins) and why they don't just work automatically
+- Understand why Keycloak's public URL must be known before deploying, and how the
+  certificate option (self-signed vs. custom domain) changes it
 - Tear down AWS resources in the correct order without leaving orphaned infrastructure
 
 **Recommended Duration:** 1–1.5 hours (provisioning alone takes ~15–20 minutes)
@@ -22,89 +23,70 @@ provider at a real load balancer, and tearing everything down cleanly afterward.
 > an EKS deployment, treat it as untested territory rather than a confirmed working path, and
 > verify it yourself before relying on it in front of a customer.
 
-## Section 1 — Provision the Cluster
+## Section 1 — Log In and Configure
 
 ```bash
 aws sso login --profile <profile>
 cp deploy/terraform/aws/staging.tfvars.example deploy/terraform/aws/staging.tfvars
-# edit aws_profile / aws_region / cluster_name in staging.tfvars
-make tf-plan-aws && make tf-apply-aws            # provisions EKS/VPC/ECR/IAM/NLB, ~15–20 min
+# edit aws_profile / region / cluster_name in staging.tfvars
+```
+
+## Section 2 — Choose a Keycloak Certificate
+
+Decide **before** the first apply — it lives in `staging.tfvars`:
+
+| Option | `staging.tfvars` | Result |
+|---|---|---|
+| **A — self-signed** (default) | leave `domain_name` empty | Keycloak on `:8443`, accept the browser warning once |
+| **B — custom domain, Route 53 in this account** | set `domain_name` + `route53_zone_id` | Keycloak on `:9443`, trusted ACM cert, fully automated |
+| **C — custom domain, DNS elsewhere** | set `domain_name` only | Keycloak on `:9443`, trusted ACM cert, manual DNS records — see [`AWS-KEYCLOAK.md`](../AWS-KEYCLOAK.md#option-c--custom-domain-dns-managed-elsewhere) |
+
+## Section 3 — Create the Cluster
+
+```bash
+make tf-plan-aws
+make tf-apply-aws                                # EKS, VPC, ECR, IAM, NLB — ~15–20 min
 make tf-configure-kubectl && kubectl get nodes
 ```
 
-This provisions the EKS cluster, VPC, ECR repositories, IAM roles, and a network load balancer —
-everything the app needs to run on AWS instead of a local cluster.
+## Section 4 — Deploy the App
 
-## Section 2 — Build and Deploy
+Keycloak's Service is ClusterIP-only, so the app must know Keycloak's public URL. Export it
+**before** deploying — `make deploy-k8s-eks` then writes it into `app-config` and the Keycloak
+realm import, and login works on the first boot:
 
 ```bash
+export FE_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_keycloak_https_url)   # Option A
+# export FE_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_keycloak_acm_url)  # Option B or C
+export DASH_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_url)
+
 eval "$(cd deploy/terraform/aws && terraform output -raw ecr_login_command)"
 make build-ecr && make deploy-k8s-eks
 ```
 
-Every instrumentation stage from Modules 2–7 applies identically here — just substitute
-`make deploy-k8s-eks` wherever the earlier modules said `make deploy-k8s`, and `make build-ecr`
-wherever they said `make build`.
+Every instrumentation stage from Modules 2–7 applies identically here — use `make build-ecr`
+instead of `make build`, and `make deploy-k8s-eks` instead of `make deploy-k8s`.
 
-## Section 3 — Point Keycloak at the Real Load Balancer
+> Login fails with `NetworkError when attempting to fetch resource`? You deployed without
+> `FE_URL` / `DASH_URL`. The live-patch fix (and why it is lost on every Keycloak restart) is in
+> [`AWS-KEYCLOAK.md`](../AWS-KEYCLOAK.md#fix-you-forgot-to-export-fe_url--dash_url).
 
-This is the one piece of app-specific plumbing Terraform doesn't own — it manages the
-infrastructure, not the frontend ConfigMap.
+## Section 5 — Add Datadog
 
-| Your setup | Output to use | What you get |
-|---|---|---|
-| No `domain_name` set | `frontend_keycloak_https_url` | Self-signed cert on `:8443` — accept the one-time browser warning |
-| `domain_name` **is** set | `frontend_keycloak_acm_url` | Real ACM cert on `:9443` — no browser warning |
-
-```bash
-FE_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_keycloak_https_url)   # or frontend_keycloak_acm_url
-kubectl patch configmap app-config -n finance --type=merge -p "{\"data\":{\"KEYCLOAK_PUBLIC_URL\":\"$FE_URL\"}}"
-sed "s|https://localhost:30443|$FE_URL|g" frontend-stub/index.html > /tmp/finance-index.html
-kubectl create configmap frontend-dashboard --from-file=index.html=/tmp/finance-index.html -n finance --dry-run=client -o yaml | kubectl apply -f -
-kubectl rollout restart deployment/keycloak deployment/frontend -n finance
-```
-
-**Also update Keycloak's allowed CORS origins** — the realm import file hardcodes `localhost`
-origins because the NLB hostname isn't known until after `tf-apply-aws`. Skipping this makes
-dashboard login fail with `NetworkError when attempting to fetch resource`:
-
-```bash
-DASH_URL=$(cd deploy/terraform/aws && terraform output -raw frontend_url)
-KC_POD=$(kubectl get pod -n finance -l app=keycloak -o jsonpath='{.items[0].metadata.name}')
-kubectl exec -n finance "$KC_POD" -- /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password 'Finance@Admin2025!'
-CLIENT_ID=$(kubectl exec -n finance "$KC_POD" -- /opt/keycloak/bin/kcadm.sh get clients -r finance -q clientId=finance-gateway --fields id --format csv --noquotes)
-kubectl exec -n finance "$KC_POD" -- /opt/keycloak/bin/kcadm.sh update "clients/$CLIENT_ID" -r finance \
-  -s "redirectUris=[\"http://localhost:30080/*\",\"https://localhost:30443/*\",\"http://gateway-api:8080/*\",\"$DASH_URL/*\",\"$FE_URL/*\"]" \
-  -s "webOrigins=[\"http://localhost:30080\",\"https://localhost:30443\",\"http://gateway-api:8080\",\"$DASH_URL\",\"$FE_URL\"]"
-```
-
-> **This patch is in-memory only.** Keycloak runs in `start-dev` mode with an in-process H2
-> database — any pod restart (including redeploys from Modules 2–7) wipes it back to
-> `localhost`-only origins. If login suddenly fails with `Failed to fetch` again after working
-> before, re-run this patch — nothing else has usually gone wrong.
-
-## Section 4 — Add Datadog
-
-Same target as local — DD_API_KEY/DD_APP_KEY are read from `.env` automatically:
+Same targets as local — `DD_API_KEY` / `DD_APP_KEY` are read from `.env`:
 
 ```bash
 make deploy-k8s-dd
 make tf-apply-dd
 ```
 
-Optionally: a real, browser-trusted HTTPS certificate via ACM if you own a domain and want to set
-`domain_name`/`route53_zone_id` in `staging.tfvars` — see `deploy/terraform/aws/variables.tf` for
-the full reference; not required for the lab to work.
+## Section 6 — Teardown
 
-## Section 5 — Teardown
-
-Order matters — destroy Datadog's Terraform-managed resources before the AWS infrastructure
-they reference, and always destroy AWS itself with the single-pass target rather than tearing
-down pieces manually:
+Destroy Datadog's resources before the AWS infrastructure, and always use the single-pass target:
 
 ```bash
-make tf-destroy-dd     # removes Datadog Terraform resources (monitors, dashboard, synthetics, log pipeline)
-make tf-destroy-aws    # single-pass destroy — handles EKS/ECR/Secrets Manager ordering automatically
+make tf-destroy-dd     # Datadog Terraform resources (monitors, dashboard, synthetics, log pipeline)
+make tf-destroy-aws    # single-pass destroy — handles EKS/ECR/Secrets Manager ordering
 ```
 
 ## Practical Exercise
@@ -116,12 +98,11 @@ deployment.
 
 **Steps:**
 1. `make tf-plan-aws && make tf-apply-aws`, confirm `kubectl get nodes` returns healthy nodes.
-2. `make build-ecr && make deploy-k8s-eks`.
-3. Complete the Keycloak public-URL and CORS-origin patches from Section 3.
-4. Log into the Finance dashboard via the NLB URL.
-5. `make deploy-k8s-dd && make tf-apply-dd` — confirm the dashboard and at least one monitor
+2. Export `FE_URL` / `DASH_URL`, then `make build-ecr && make deploy-k8s-eks`.
+3. Log into the Finance dashboard at `$DASH_URL`.
+4. `make deploy-k8s-dd && make tf-apply-dd` — confirm the dashboard and at least one monitor
    appear in Datadog.
-6. Tear down: `make tf-destroy-dd` then `make tf-destroy-aws`.
+5. Tear down: `make tf-destroy-dd` then `make tf-destroy-aws`.
 
 **Expected outcome:** A working EKS deployment reachable over the network load balancer, with
 Datadog resources applied and confirmed, followed by a clean, complete teardown with no orphaned
@@ -133,7 +114,7 @@ AWS resources.
 - Datadog on Kubernetes (Operator/Helm, Cluster Agent): https://docs.datadoghq.com/containers/kubernetes/
 - Datadog Operator: https://github.com/DataDog/datadog-operator
 - Terraform provider (Datadog resources): https://registry.terraform.io/providers/DataDog/datadog/latest/docs
-- `README.md` — AWS EKS section, full reference for every command above
+- `README.md` — Run on AWS EKS section, full reference for every command above; `AWS-KEYCLOAK.md` — custom domains and Keycloak fixes
 - `deploy/terraform/aws/variables.tf` — custom domain / ACM certificate reference
 - `TROUBLESHOOTING.md` — layer-by-layer diagnostic model if the EKS path doesn't
   come up clean
