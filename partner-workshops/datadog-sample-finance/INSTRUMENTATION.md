@@ -475,7 +475,7 @@ make tf-apply-dd   # DD_API_KEY / DD_APP_KEY are read from .env automatically
 | 7 monitors | Pod restarts, error rate, payment latency, payment errors, fraud queue, stuck transactions, pods not running |
 | 3 SLOs | Payment availability (99.9%), payment latency (99%), fraud consumer (99.5%) |
 | Dashboard | Finance App overview (APM, span-based metrics, DBM, ActiveMQ) |
-| 7 Synthetic API tests | See below |
+| 9 Synthetic API tests | See below |
 | 4 Security monitors | `asm_high_severity_attacks`, `asm_brute_force`, `cws_critical_signal`, `cspm_critical_findings` |
 
 **Not RUM** — RUM is created and owned entirely by `make dem`, above.
@@ -493,15 +493,19 @@ Generated from real observed traffic (APM span aggregation on `env:staging`):
 | `POST /v1/payments` | 24ms |
 | `POST /v1/accounts` | **575ms** ⚠️ (cold connection pool) |
 
-| # | File | Test | Tier |
+| # | File (YAML definition) | Test (Terraform) | Tier |
 |---|---|---|---|
-| 1 | `synthetics/health-check.yaml` | Health check — all services | Critical |
-| 2 | `synthetics/payment-flow.yaml` | Payment happy path (POST → GET) | Critical |
-| 3 | `synthetics/balance-check.yaml` | Authenticated balance check | Critical |
-| 4 | `synthetics/unauthenticated-rejection.yaml` | No token → 401 | Security |
-| 5 | `synthetics/payment-bad-payload.yaml` | Bad payload → 422 (not 500) | Negative |
-| 6 | `synthetics/account-not-found.yaml` | Missing account → 404 | Negative |
-| 7 | `synthetics/account-creation-latency.yaml` | Latency baseline (p95=575ms) | Latency |
+| 1 | `synthetics/health-check.yaml` | Health check — `gateway-api` | Critical |
+| 2 | `synthetics/health-check.yaml` | Health check — `account-service` | Critical |
+| 3 | `synthetics/health-check.yaml` | Health check — `transaction-service` | Critical |
+| 4 | `synthetics/payment-flow.yaml` | Payment happy path (POST → GET) | Critical |
+| 5 | `synthetics/balance-check.yaml` | Authenticated balance check | Critical |
+| 6 | `synthetics/unauthenticated-rejection.yaml` | No token → 401 | Security |
+| 7 | `synthetics/payment-bad-payload.yaml` | Bad payload → 422 (not 500) | Negative |
+| 8 | `synthetics/account-not-found.yaml` | Missing account → 404 | Negative |
+| 9 | `synthetics/account-creation-latency.yaml` | Latency baseline (p95=575ms) | Latency |
+
+The health-check YAML is one definition; Terraform (`deploy/terraform/datadog/main.tf`) creates one test per service, hence 9 tests from 7 files.
 
 Every test request carries `x-datadog-trace-id` automatically — click **View Trace** in any test result to jump to the full APM waterfall.
 

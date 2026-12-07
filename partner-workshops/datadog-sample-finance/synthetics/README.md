@@ -6,6 +6,13 @@ Datadog Synthetic Monitoring test definitions for the Finance sample application
 |------|------|----------|---------|
 | `health-check.yaml` | API (single-step) | `GET /health` | Every 60 s |
 | `payment-flow.yaml` | API (multi-step) | `POST /v1/payments` + `GET /v1/payments/{id}` | Every 5 min |
+| `balance-check.yaml` | API | Authenticated `GET /v1/accounts/{id}/balance` | See file |
+| `unauthenticated-rejection.yaml` | API | No token → `401` | See file |
+| `payment-bad-payload.yaml` | API | Bad payload → `422` | See file |
+| `account-not-found.yaml` | API | Missing account → `404` | See file |
+| `account-creation-latency.yaml` | API | `POST /v1/accounts` latency baseline | See file |
+
+Terraform creates 9 tests from these files (the health check runs once per service). See [INSTRUMENTATION.md](../INSTRUMENTATION.md#make-tf-apply-dd).
 
 ---
 

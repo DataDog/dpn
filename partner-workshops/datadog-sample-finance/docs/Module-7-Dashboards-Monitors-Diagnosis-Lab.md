@@ -36,7 +36,7 @@ make tf-apply-dd   # DD_API_KEY / DD_APP_KEY are read from .env automatically
 | 7+ monitors | Pod restarts, error rate, payment latency, payment errors, fraud queue depth + producer surge, stuck transactions, pods not running, reconciliation record count |
 | 3 SLOs | Payment availability (99.9%), payment latency (99%), fraud consumer (99.5%) |
 | Dashboard | Finance App overview (APM, span-based metrics, DBM, ActiveMQ) |
-| 7 Synthetic API tests | Health, payment happy path, balance check, auth rejection, bad payload, account-not-found, latency baseline |
+| 9 Synthetic API tests | Health (gateway-api, account-service, transaction-service), payment happy path, balance check, auth rejection, bad payload, account-not-found, latency baseline |
 | 4 Security monitors | ASM high-severity attacks, ASM brute force, CWS critical signal, CSPM critical findings |
 
 **Not RUM** — RUM is created and owned entirely by Module 5's `make dem`.
