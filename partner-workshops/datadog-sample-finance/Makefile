@@ -229,6 +229,7 @@ version:
 ##             env var) — it needs the same rebuild step above, a plain
 ##             kubectl apply is not enough even locally.
 instrument:
+	@kubectl get daemonset datadog-agent -n datadog >/dev/null 2>&1 || { echo "ERROR: Datadog Agent not found. Run 'make deploy-k8s-dd' first."; exit 1; }
 	@if [ -f .instrumentation-applied ]; then \
 		echo "Instrumentation already enabled. Run 'make uninstrument' first to reapply."; \
 	else \
@@ -353,6 +354,7 @@ uninstrument:
 ##         Local:  make build && load images into k3s && make deploy-k8s
 ##         EKS:    make build-ecr && make deploy-k8s-eks
 tags:
+	@kubectl get daemonset datadog-agent -n datadog >/dev/null 2>&1 || { echo "ERROR: Datadog Agent not found. Run 'make deploy-k8s-dd' first."; exit 1; }
 	@if [ -f .tags-applied ]; then \
 		echo "Tags + log injection already enabled. Run 'make untag' first to reapply."; \
 	else \
@@ -1004,6 +1006,7 @@ create-dd-secret:
 ##        Local: kubectl apply -k deploy/kubernetes/datadog/agent && kubectl rollout restart daemonset/datadog-agent -n datadog
 ##        EKS:   kubectl apply -k deploy/kubernetes/overlays/eks-datadog && kubectl rollout restart daemonset/datadog-agent -n datadog
 dbm:
+	@kubectl get daemonset datadog-agent -n datadog >/dev/null 2>&1 || { echo "ERROR: Datadog Agent not found. Run 'make deploy-k8s-dd' first."; exit 1; }
 	@if [ -f .dbm-applied ]; then \
 		echo "DBM already enabled. Run 'make undbm' first to reapply."; \
 	else \

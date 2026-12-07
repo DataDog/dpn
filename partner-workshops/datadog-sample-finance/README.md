@@ -101,7 +101,7 @@ The app runs on Kubernetes. You need either a local cluster or an AWS account �
 
 ### Option B — AWS EKS
 
-Additionally requires AWS CLI ≥ 2.x and an SSO profile (`aws configure sso`). See [Redeploy & Teardown → AWS EKS](#aws-eks).
+Additionally requires AWS CLI ≥ 2.x and an SSO profile (`aws configure sso`). See [AWS EKS](#aws-eks).
 
 ### Common tools
 
@@ -203,16 +203,8 @@ make build            # build all service images
 make load-images      # kind / k3d / minikube / Colima only — no-op on Docker Desktop / Rancher Desktop
 make deploy-k8s       # deploy the app + in-cluster traffic generator
 ```
-
-> **Order of operations** — follow these stages in order; do not skip stage 1.
->
-> 1. `make build` → `make load-images` → `make deploy-k8s` — no Datadog key needed; all 12 pods must be Running before you continue.
-> 2. `cp .env.example .env`, set `DD_API_KEY` / `DD_APP_KEY` → `make deploy-k8s-dd`.
-> 3. `make tags` → `make instrument` → `make build` → `make load-images` → `make deploy-k8s`.
-> 4. Optional stages: `make dbm`, `make dem`, `make security`, `make tf-apply-dd`.
->
-> `make tags` must run before `make instrument`. Every stage that patches files needs a rebuild + redeploy. Do not hand-edit patched files (`package.json`, manifests, source) — the patches are applied with `patch --forward` and silently skip hunks that no longer match. Reset with `make un<stage>` or `git checkout <file>`.
->
+> **Order of operations** 
+>  `make build` → `make load-images` → `make deploy-k8s` — no Datadog key needed; all 12 pods must be Running before you continue.
 > **AWS EKS:** use `make build-ecr` instead of `make build` + `make load-images`, and `make deploy-k8s-eks` instead of `make deploy-k8s` — see [AWS EKS](#aws-eks).
 
 **Confirm it's working:**
@@ -231,8 +223,16 @@ Open the **Finance dashboard** at `http://localhost:30080` and log in as `carol.
 ## Adding Datadog
 
 ```bash
-make deploy-k8s-dd   # installs the Datadog Operator (if absent), creates the secret, deploys the Agent
+# Required before make tags / dbm / instrument — needs DD_API_KEY / DD_APP_KEY in .env
+cp .env.example .env  # then set DD_API_KEY / DD_APP_KEY
+make deploy-k8s-dd    # install the Datadog Operator + deploy the Agent
 ```
+
+> 1. `cp .env.example .env`, set `DD_API_KEY` / `DD_APP_KEY` → `make deploy-k8s-dd`.
+> 2. `make tags` → `make instrument` → `make build` → `make load-images` → `make deploy-k8s`.
+> 3. Optional stages: `make dbm`, `make dem`, `make security`. `make tf-apply-dd` needs only the `.env` keys, so it can run at any point (it is required before the Module 7 diagnosis lab).
+>
+> `make tags` must run before `make instrument`. Every stage that patches files needs a rebuild + redeploy. Do not hand-edit patched files (`package.json`, manifests, source) — the patches are applied with `patch --forward` and silently skip hunks that no longer match. Reset with `make un<stage>` or `git checkout <file>`.
 
 The Agent and Cluster Agent are now running, but instrumentation ships commented out by default — run `make instrument` next (see [Instrumentation](#instrumentation)) before expecting APM traces.
 
@@ -271,6 +271,27 @@ Traffic mix:
 | Health checks | 10 % | all three HTTP services |
 | Error cases (404 / 401 / 422) | 15 % | various |
 
+## Tearing down the Infra
+
+This can be done simply by running one of the following command:
+```bash
+make undeploy-k8s           #Remove all Finance app resources from Kubernetes (namespaces only).
+make teardown               #Full reset — removes all K8s resources AND cleans up persistent data.
+```
+
+## Directory layout
+
+```
+deploy/
+  kubernetes/
+    base/          K8s manifests shared by all targets
+    datadog/       Datadog Agent overlay (Operator CRD, checks, secrets)
+    overlays/eks/  Kustomize patches for EKS (ECR images, LoadBalancer)
+  terraform/
+    aws/           EKS + ECR + VPC + IAM + Secrets Manager
+    datadog/       Monitors, SLOs, dashboard, synthetic tests
+```
+
 ---
 
 ## Instrumentation
@@ -288,7 +309,7 @@ Each stage has a matching `make un<stage>` to reverse it. Run `make help` for th
 
 ---
 
-## Redeploy & Teardown
+### Redeploy 
 
 Run **`make help`** any time for the full list of targets with descriptions — this section covers the pattern, not every command.
 
@@ -306,34 +327,30 @@ Image loading into non-Docker-Desktop local clusters (kind, k3d, minikube, Colim
 
 Exact commands per stage are in each target's `make help` entry and in [INSTRUMENTATION.md](./INSTRUMENTATION.md).
 
-### Directory layout
+### Teardown
+
+On top of the regular `make teardown` you might to remove instrumentation specifics:
+```bash
+make tf-destroy-dd    # (optional) removes the Datadog Terraform resources (monitors, dashboard, synthetics, log pipeline)
 
 ```
-deploy/
-  kubernetes/
-    base/          K8s manifests shared by all targets
-    datadog/       Datadog Agent overlay (Operator CRD, checks, secrets)
-    overlays/eks/  Kustomize patches for EKS (ECR images, LoadBalancer)
-  terraform/
-    aws/           EKS + ECR + VPC + IAM + Secrets Manager
-    datadog/       Monitors, SLOs, dashboard, synthetic tests
-```
 
-### AWS EKS
+
+## AWS EKS
 
 ```bash
 aws sso login --profile <profile>
 cp deploy/terraform/aws/staging.tfvars.example deploy/terraform/aws/staging.tfvars   # edit aws_profile/region/cluster_name
 ```
 
-#### Keycloak's certificate: self-signed vs. custom domain
+### Keycloak's certificate: self-signed vs. custom domain
 
 This is a two-phase decision: a config choice you make **before** the first
 apply, and (for one sub-case) a DNS dance that only happens **after** it —
 don't conflate the two, the DNS records in phase 2 don't exist yet when
 you're making the phase-1 choice.
 
-##### Step 0 — Decide now, before any apply
+#### Step 0 — Decide now, before any apply
 
 The only thing to decide up front is what goes in `staging.tfvars`. It can't
 be changed after the fact without a re-apply.
@@ -353,7 +370,7 @@ Pick one of three `staging.tfvars` outcomes:
   different AWS account, Cloudflare, etc.) — set `domain_name` only, leave
   `route53_zone_id` empty.
 
-#### Step 1 - Deploy AWS EKS
+### Step 1 - Deploy AWS EKS
 
 **Create the AWS Cluster**
 
@@ -374,7 +391,7 @@ make tf-apply-aws
 
 > This will provisions EKS/VPC/ECR/IAM/NLB (~15–20 min)
 
-##### Step 2 — Generate the valid certificate (options B & C)
+#### Step 2 — Generate the valid certificate (options B & C)
 
 **Options B:** Terraform creates the ACM certificate, the DNS validation record(s), and the `domain_name` → NLB alias record automatically — nothing further needed.
 
@@ -406,7 +423,7 @@ certificate, so this is necessarily a multi-step loop:
 
 > See `deploy/terraform/aws/variables.tf` (`domain_name` / `route53_zone_id`) for the full reference.
 
-#### Configure Keycloak with generated certificates
+### Configure Keycloak with generated certificates
 
 Keycloak's own Service is ClusterIP-only, so the app always needs to be told
 Keycloak's externally-reachable URL, and the Keycloak client's allowed
@@ -443,7 +460,7 @@ make build-ecr && make deploy-k8s-eks
 > With `FE_URL`/`DASH_URL` exported, `deploy-k8s-eks` patches `KEYCLOAK_PUBLIC_URL` into `app-config` before Keycloak's Deployment is applied, and templates the
 > Keycloak client's `redirectUris`/`webOrigins` into the realm-import ConfigMap before Keycloak's first boot — so login works immediately. The only remaining manual step is accepting the one-time browser certificate warning if you're on Option A (self-signed).
 
-#### (Troubleshooting) If you forgot to export FE_URL/DASH_URL first
+### (Troubleshooting) If you forgot to export FE_URL/DASH_URL first
 
 If you already ran `make deploy-k8s-eks` without exporting them, the app is
 up with `localhost`-only values and dashboard login will fail with
@@ -486,7 +503,7 @@ kubectl exec -n finance "$KC_POD" -- /opt/keycloak/bin/kcadm.sh update "clients/
 ```
 > This patches the running realm only, in memory — Keycloak runs in `start-dev` mode with an in-process H2 database (see `deploy/kubernetes/base/infrastructure/keycloak.yaml`), so **any** Keycloak pod restart wipes it back to the static import file's `localhost`-only origins. That includes `kubectl rollout restart deployment/keycloak` itself, `make tags`/`instrument`/`security`/`dbm` redeploys (they restart the Agent/app but can also cycle Keycloak depending on what you touch), node replacement, or the pod simply crashing. If login suddenly starts failing with `Failed to fetch` again after working before, re-run this patch — nothing else has usually gone wrong. (This is exactly why exporting `FE_URL`/`DASH_URL` *before* `deploy-k8s-eks` is worth doing: it avoids this ephemeral live-patch entirely.)
 
-#### Step 5 - Add Datadog
+### Step 5 - Add Datadog
 
 Then add Datadog and apply resources — same target as local, DD_API_KEY/DD_APP_KEY are read from `.env` automatically:
 ```bash
