@@ -44,6 +44,8 @@ cp .env.example .env     # git-ignored — set DD_API_KEY and DD_APP_KEY
 - API key: https://app.datadoghq.com/organization-settings/api-keys
 - App key: https://app.datadoghq.com/organization-settings/application-keys
 
+> If you have issue compiling with `make build` on a mac feel free to install buildx with `brew install buildx`
+
 > ⚠️ **Use the Application Key value, not the Key ID.** The Application Keys list shows the **Key ID**. Click into the key (or use the copy icon on a newly created key) to get the **value**. The Key ID causes `401 Unauthorized` on every Terraform apply.
 
 ---
