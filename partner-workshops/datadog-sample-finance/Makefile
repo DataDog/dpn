@@ -229,6 +229,7 @@ version:
 ##             env var) — it needs the same rebuild step above, a plain
 ##             kubectl apply is not enough even locally.
 instrument:
+	@kubectl get daemonset datadog-agent -n datadog >/dev/null 2>&1 || { echo "ERROR: Datadog Agent not found. Run 'make deploy-k8s-dd' first."; exit 1; }
 	@if [ -f .instrumentation-applied ]; then \
 		echo "Instrumentation already enabled. Run 'make uninstrument' first to reapply."; \
 	else \
@@ -353,6 +354,7 @@ uninstrument:
 ##         Local:  make build && load images into k3s && make deploy-k8s
 ##         EKS:    make build-ecr && make deploy-k8s-eks
 tags:
+	@kubectl get daemonset datadog-agent -n datadog >/dev/null 2>&1 || { echo "ERROR: Datadog Agent not found. Run 'make deploy-k8s-dd' first."; exit 1; }
 	@if [ -f .tags-applied ]; then \
 		echo "Tags + log injection already enabled. Run 'make untag' first to reapply."; \
 	else \
@@ -605,7 +607,7 @@ load-images:
 			colima)   echo "  → $$img"; docker save "$$img" | colima ssh -- sudo ctr -n k8s.io images import - >/dev/null || exit 1 ;; \
 			colima-*) echo "  → $$img"; docker save "$$img" | colima ssh -p "$${CTX#colima-}" -- sudo ctr -n k8s.io images import - >/dev/null || exit 1 ;; \
 			arn:aws:eks:*|*eks*) echo "EKS context '$$CTX' — images come from ECR. Run 'make build-ecr' instead."; exit 1 ;; \
-			*) echo "ERROR: unknown context '$$CTX'. Load images manually (see README Quick Start)."; exit 1 ;; \
+			*) echo "ERROR: unknown context '$$CTX'. Load images manually (see README → Run locally)."; exit 1 ;; \
 		esac; \
 	done; \
 	echo "✓ Images loaded."
@@ -725,7 +727,7 @@ check-eks-kubeconfig:
 ##                 and imagePullPolicy:Always. Safe to re-run (idempotent).
 ##                 Prerequisites: make tf-apply-aws, make build-ecr. (kubeconfig freshness
 ##                 is checked automatically via check-eks-kubeconfig.)
-##                 Export FE_URL and DASH_URL first (see README's AWS EKS walkthrough) to
+##                 Export FE_URL and DASH_URL first (see README → Run on AWS EKS) to
 ##                 get a working Keycloak login on the very first deploy — no post-deploy
 ##                 patch or restart needed. Without them, see the fallback instructions
 ##                 printed at the end of this target.
@@ -1004,6 +1006,7 @@ create-dd-secret:
 ##        Local: kubectl apply -k deploy/kubernetes/datadog/agent && kubectl rollout restart daemonset/datadog-agent -n datadog
 ##        EKS:   kubectl apply -k deploy/kubernetes/overlays/eks-datadog && kubectl rollout restart daemonset/datadog-agent -n datadog
 dbm:
+	@kubectl get daemonset datadog-agent -n datadog >/dev/null 2>&1 || { echo "ERROR: Datadog Agent not found. Run 'make deploy-k8s-dd' first."; exit 1; }
 	@if [ -f .dbm-applied ]; then \
 		echo "DBM already enabled. Run 'make undbm' first to reapply."; \
 	else \

@@ -24,7 +24,7 @@ The page runs without any Datadog configuration. All RUM SDK code is commented o
 | 8g | Replace `console.log` / `appLog()` calls with `DD_RUM.addAction(...)` calls (examples are inline) and verify the actions appear on the RUM session timeline |
 | 8h | In APM > Traces, click a `gateway-api` trace and verify the RUM session link appears |
 
-See `../INSTRUMENTATION.md` (Step 8) for the full `make dem` workflow, including the ConfigMap rebuild command and troubleshooting if credentials are left as placeholders.
+See [`../INSTRUMENTATION.md`](../INSTRUMENTATION.md#make-dem) for the full `make dem` workflow, including the ConfigMap rebuild command and troubleshooting if credentials are left as placeholders.
 
 Docs: https://docs.datadoghq.com/real_user_monitoring/browser/
 

@@ -111,7 +111,6 @@ architecture (not a generic template), that maps directly onto Modules 1–8.
 
 - Getting Started with Datadog: https://docs.datadoghq.com/getting_started/
 - Getting Started with Tagging (the taxonomy this scoping exercise feeds into): https://docs.datadoghq.com/getting_started/tagging/
-- Reference Implementation Project Plan (WBS template this scoping exercise maps to): see the vault-level Partner-Training Index for the current link
 
 This scoping exercise maps onto the rest of the curriculum as follows:
 

@@ -172,7 +172,7 @@ terraform output -raw frontend_url                   # http(s)://<nlb-hostname> 
 terraform output -raw frontend_keycloak_https_url     # self-signed HTTPS Keycloak passthrough, always available
 ```
 
-See the root `README.md`'s AWS EKS walkthrough for the full `KEYCLOAK_PUBLIC_URL`
+See [`AWS-KEYCLOAK.md`](../../../AWS-KEYCLOAK.md#fix-you-forgot-to-export-fe_url--dash_url) for the full `KEYCLOAK_PUBLIC_URL`
 patch commands to run after `make deploy-k8s-eks`.
 
 ---

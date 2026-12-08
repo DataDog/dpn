@@ -27,7 +27,7 @@ the Learning Progression below to enable each layer one at a time.
 ### Step 1 — Enable the Datadog Agent
 
 Run `make deploy-k8s-dd` to deploy the Agent; the Admission Controller injects the tracer
-[INSTRUMENTATION.md's Single Step Instrumentation](../INSTRUMENTATION.md#single-step-instrumentation-admission-controller)
+[INSTRUMENTATION.md's Single Step Instrumentation](../INSTRUMENTATION.md#2-single-step-instrumentation-gating)
 for the full mechanism. For `transaction-service`, expect a `datadog-lib-js-init` init container
 (injecting `dd-trace` via `NODE_OPTIONS=--require dd-trace/init`).
 
@@ -48,7 +48,7 @@ DD_AGENT_HOST=datadog-agent
 
 In CI, automate the version: `DD_VERSION=$(git rev-parse --short HEAD)`
 
-See [INSTRUMENTATION.md's Step 2](../INSTRUMENTATION.md#step-2--unified-service-tags-always-active) for why these tags matter.
+See [INSTRUMENTATION.md's `make tags`](../INSTRUMENTATION.md#make-tags) for why these tags matter.
 
 ---
 

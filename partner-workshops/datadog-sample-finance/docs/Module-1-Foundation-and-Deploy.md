@@ -163,7 +163,7 @@ Agent, and a documented org configuration — the clean baseline every later mod
 - SAML SSO: https://docs.datadoghq.com/account_management/saml/
 - Teams: https://docs.datadoghq.com/account_management/teams/
 - API & Application Keys: https://docs.datadoghq.com/account_management/api-app-keys/
-- `README.md` — full architecture, credentials, and Quick Start reference
+- `README.md` — full architecture, credentials, and Run locally reference
 - `TROUBLESHOOTING.md` — layer-by-layer diagnostic model if anything above doesn't
   come up clean
 

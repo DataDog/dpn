@@ -78,8 +78,8 @@ kubectl create secret generic datadog-secret \
 ```
 
 Or let `make create-dd-secret` do this for you — it auto-detects local (reads
-`.env`) vs EKS (reads AWS Secrets Manager). See `INSTRUMENTATION.md`'s
-[Datadog secrets section](../../../INSTRUMENTATION.md#datadog-secrets--datadog-secret-k8s-secret)
+`.env`) vs EKS (reads AWS Secrets Manager). See the root README's
+[Credentials section](../../../README.md#credentials)
 for the full explanation and GitOps alternatives (`secrets/datadog-secrets.yaml`
 documents Sealed Secrets / SOPS / External Secrets Operator templates).
 
@@ -193,8 +193,7 @@ Reference: https://docs.datadoghq.com/containers/cluster_agent/admission_control
 ## Learning Progression
 
 Follow these steps in order to progressively enable observability on the K8s
-deployment. Numbering matches `INSTRUMENTATION.md`'s step-by-step breakdown and
-each service's own README.
+deployment. See `INSTRUMENTATION.md` and each service's own README for details.
 
 | Step | Action | Datadog product |
 |---|---|---|
@@ -216,7 +215,7 @@ each service's own README.
 
 ## Key References
 
-See [INSTRUMENTATION.md's Key references](../../../INSTRUMENTATION.md#key-references)
+See [README's Key Datadog documentation](../../../README.md#key-datadog-documentation)
 for the full Datadog documentation table. Links unique to this file:
 
 | Topic | URL |

@@ -139,7 +139,7 @@ Docs: https://docs.datadoghq.com/real_user_monitoring/browser/
 
 ### Step 9 — Enable Database Monitoring (DBM) for PostgreSQL
 
-DBM is Agent-side — see [INSTRUMENTATION.md's Step 9](../INSTRUMENTATION.md#step-9--database-monitoring-postgresql)
+DBM is Agent-side — see [INSTRUMENTATION.md's `make dbm`](../INSTRUMENTATION.md#make-dbm)
 for the full setup (monitoring user, `pg_stat_statements`, Agent check config).
 
 `account-service` is the primary JDBC writer to `postgres-ledger`. `dd-trace-java` automatically
