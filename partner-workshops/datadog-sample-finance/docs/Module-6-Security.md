@@ -2,20 +2,20 @@
 
 ## Overview
 
-`make security` turns on ASM (Threats + Software Composition Analysis), Cloud Workload Security
+`make security` turns on App and API Protection (Threats + Software Composition Analysis), Cloud Workload Security
 (CWS), and Cloud Security Posture Management (CSPM) — all agent-side, with no application logic
 changes beyond a single feature-flag env var per service. Worth positioning as a "free" upsell
-once APM is already in place: the tracer that's already injected (Module 4) is what ASM Threats
+once APM is already in place: the tracer that's already injected (Module 4) is what App and API Protection Threats
 actually instruments.
 
 **Learning Objectives**
 - Understand the two-sided nature of `make security` (Agent config + app-side flag)
-- Distinguish what each of ASM Threats, ASM SCA, CWS, and CSPM actually detects
+- Distinguish what each of App and API Protection Threats, App and API Protection SCA, CWS, and CSPM actually detects
 - Enable the stage and confirm CWS self-tests pass
 
 **Recommended Duration:** 30–45 minutes
 
-**Prerequisites:** Module 4 complete — ASM Threats needs the tracer already injected via Single
+**Prerequisites:** Module 4 complete — App and API Protection Threats needs the tracer already injected via Single
 Step Instrumentation to have anything to attach to.
 
 ## Section 1 — What `make security` Does
@@ -46,8 +46,8 @@ Two narrated steps, one sentinel (`.security-applied`):
 
 | Product | Layer | Detects |
 |---|---|---|
-| ASM Threats | APM tracer (app-side) | SQLi, XSS, SSRF, credential stuffing, business-logic attacks |
-| ASM SCA | Agent-side | Known CVEs in Python/Java/Node.js/Go dependencies |
+| App and API Protection Threats | APM tracer (app-side) | SQLi, XSS, SSRF, credential stuffing, business-logic attacks |
+| App and API Protection SCA | Agent-side | Known CVEs in Python/Java/Node.js/Go dependencies |
 | CWS | Agent eBPF (kernel) | Shell spawned in container, file writes, privilege escalation, syscall anomalies |
 | CSPM | Agent + cloud APIs | Privileged pods, exposed secrets, insecure RBAC, CIS/PCI-DSS findings |
 
@@ -111,7 +111,7 @@ custom threat rule configured for Meridian Financial.
 
 ## Resources & Next Steps
 
-- Application Security (ASM): https://docs.datadoghq.com/security/application_security/
+- App and API Protection: https://docs.datadoghq.com/security/application_security/
 - Cloud Workload Security (CWS): https://docs.datadoghq.com/security/cloud_workload_security/
 - Cloud Security Posture Management (CSPM): https://docs.datadoghq.com/security/cloud_security_management/misconfigurations/
 - `INSTRUMENTATION.md` — `make security` section
